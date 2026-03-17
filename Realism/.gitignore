@@ -2,6 +2,13 @@
 architecture.md
 website_builder.md
 tickets/
+CLAUDE.md
+claude.md
+CURSOR.md
+cursor.md
+all_sapiom_doc_links.md
+Sapiom_feedback.md
+sapiom_feedback.md
 
 # Temp scaffold (locked binary, safe to delete when dev server is stopped)
 realism-temp/
