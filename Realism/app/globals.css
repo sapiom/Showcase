@@ -1,0 +1,180 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-surface: var(--surface);
+  --color-accent-lime: var(--accent-lime);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+
+  --font-display: var(--font-dm-sans);
+  --font-mono: var(--font-jetbrains-mono);
+  --font-ui: var(--font-inter);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --animate-stream-in: stream-in 200ms ease-out forwards;
+  --animate-live-pulse: live-pulse 1.5s ease-in-out infinite;
+}
+
+:root {
+  --radius: 0.375rem;
+
+  --background: #0A0A0A;
+  --foreground: #F5F5F5;
+  --surface: #111111;
+
+  --card: #111111;
+  --card-foreground: #F5F5F5;
+  --popover: #111111;
+  --popover-foreground: #F5F5F5;
+
+  --primary: #E8FF47;
+  --primary-foreground: #0A0A0A;
+  --secondary: #111111;
+  --secondary-foreground: #F5F5F5;
+  --muted: #1E1E1E;
+  --muted-foreground: #888888;
+  --accent: #111111;
+  --accent-foreground: #F5F5F5;
+  --destructive: #F87171;
+
+  --border: #1E1E1E;
+  --input: #1E1E1E;
+  --ring: #E8FF47;
+
+  --accent-lime: #E8FF47;
+  --success: #4ADE80;
+  --warning: #FB923C;
+  --error: #F87171;
+}
+
+.dark {
+  --background: #0A0A0A;
+  --foreground: #F5F5F5;
+  --surface: #111111;
+
+  --card: #111111;
+  --card-foreground: #F5F5F5;
+  --popover: #111111;
+  --popover-foreground: #F5F5F5;
+
+  --primary: #E8FF47;
+  --primary-foreground: #0A0A0A;
+  --secondary: #111111;
+  --secondary-foreground: #F5F5F5;
+  --muted: #1E1E1E;
+  --muted-foreground: #888888;
+  --accent: #111111;
+  --accent-foreground: #F5F5F5;
+  --destructive: #F87171;
+
+  --border: #1E1E1E;
+  --input: #1E1E1E;
+  --ring: #E8FF47;
+
+  --accent-lime: #E8FF47;
+  --success: #4ADE80;
+  --warning: #FB923C;
+  --error: #F87171;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-ui), sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--background);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 2px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted-foreground);
+  }
+}
+
+/* Noise overlay — adds tactile depth to flat backgrounds */
+.bg-noise {
+  position: relative;
+}
+.bg-noise::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px 128px;
+  opacity: 0.035;
+  pointer-events: none;
+  z-index: 0;
+}
+.bg-noise > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Gradient mesh — soft atmospheric depth */
+.bg-mesh {
+  background-color: hsl(0 0% 4%);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 20% 40%, hsl(71 100% 64% / 0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 70%, hsl(240 50% 20% / 0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 60% at 50% 10%, hsl(0 0% 8% / 0.6) 0%, transparent 70%);
+}
+
+@keyframes stream-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes live-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.4); opacity: 0.7; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up   { animation: fade-up 500ms ease-out forwards; }
+.animate-fade-up-1 { animation: fade-up 500ms 100ms ease-out both; }
+.animate-fade-up-2 { animation: fade-up 500ms 200ms ease-out both; }
+.animate-fade-up-3 { animation: fade-up 500ms 350ms ease-out both; }
+.animate-fade-up-4 { animation: fade-up 500ms 500ms ease-out both; }
