@@ -8,7 +8,8 @@ The whole thing was built by one person in two days, and the total cost from cre
 
 ---
 
-[![Watch the demo](https://cdn.loom.com/sessions/thumbnails/bb6c51d1d8cc4e7db500ac6a51728aca-f67f28baefead44f.gif)](https://www.loom.com/share/bb6c51d1d8cc4e7db500ac6a51728aca)
+[![Watch the demo](https://cdn.loom.com/sessions/thumbnails/bb6c51d1d8cc4e7db500ac6a51728aca-f67f28baefead44f.gif)](https://www.loom.com/share/3edfd2fc80c141328e1b1162021fb1ad)
+
 
 ---
 
