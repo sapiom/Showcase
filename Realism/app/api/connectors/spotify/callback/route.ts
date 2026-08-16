@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { setConnectorCredentials } from '@/lib/live-apps'
+import { validateSession } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
@@ -19,23 +20,47 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  let userId: string
-  let returnTo: string
+  // SECURITY FIX: Account Takeover & Identity Confusion Prevention.
+  // We do NOT trust the userId from the OAuth state parameter. 
+  // Instead, we strictly re-validate the current user's session to ensure 
+  // the credentials are bound to the genuinely authenticated user.
+  const sessionToken = req.cookies.get('realism-session')?.value
+  if (!sessionToken) {
+    return NextResponse.redirect(new URL('/?auth=required', req.url))
+  }
+
+  const userId = await validateSession(sessionToken)
+  if (!userId) {
+    return NextResponse.redirect(new URL('/?auth=required', req.url))
+  }
+
+  let returnTo = '/dashboard'
+  let nonce = ''
+
   try {
     const decoded = Buffer.from(state, 'base64url').toString()
-    const colonIndex = decoded.indexOf(':')
-    userId = decoded.slice(0, colonIndex)
-    returnTo = decoded.slice(colonIndex + 1) || '/dashboard'
+    const payload = JSON.parse(decoded)
+    returnTo = payload.returnTo || '/dashboard'
+    nonce = payload.nonce || ''
   } catch {
     return NextResponse.redirect(
       new URL('/dashboard?connector_error=spotify_state', req.url)
     )
   }
 
-  if (!userId) {
+  // SECURITY FIX: CSRF Prevention.
+  // Verify that the nonce in the state payload strictly matches the nonce cookie.
+  const cookieNonce = req.cookies.get('spotify-oauth-nonce')?.value
+  if (!cookieNonce || nonce !== cookieNonce) {
     return NextResponse.redirect(
-      new URL('/dashboard?connector_error=spotify_state', req.url)
+      new URL('/dashboard?connector_error=spotify_state_mismatch', req.url)
     )
+  }
+
+  // SECURITY FIX: Open Redirect Prevention.
+  // Ensure the decoded returnTo path is strictly a relative local path.
+  if (!returnTo.startsWith('/') || returnTo.startsWith('//')) {
+    returnTo = '/dashboard'
   }
 
   const clientId = process.env.SPOTIFY_CLIENT_ID
@@ -93,5 +118,10 @@ export async function GET(req: NextRequest) {
   const redirectUrl = new URL(returnTo, req.url)
   redirectUrl.searchParams.set('connector_connected', 'spotify')
 
-  return NextResponse.redirect(redirectUrl)
+  const response = NextResponse.redirect(redirectUrl)
+  
+  // SECURITY FIX: Clean up the nonce cookie after successful authentication to prevent reuse.
+  response.cookies.delete('spotify-oauth-nonce')
+
+  return response
 }
