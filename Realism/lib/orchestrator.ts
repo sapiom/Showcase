@@ -72,7 +72,17 @@ function buildTools(job: Job, spendRef: { total: number }) {
     executeFn: () => Promise<T>
   ): Promise<T> {
     const cost = TOOL_COSTS[toolName] ?? 0.005
-    spendRef.total += cost
+    
+    // SECURITY FIX: Authoritative Pre-Call Budget Enforcement.
+    // Check if the current tool execution cost pushes the total beyond the job's strict budget.
+    // Prevent the external call if it exceeds limits.
+    const estimatedNewTotal = spendRef.total + cost
+    if (estimatedNewTotal > job.budget) {
+      throw new Error(`Budget Exceeded: Tool '${toolName}' (cost: $${cost}) exceeds the remaining job budget of $${(job.budget - spendRef.total).toFixed(3)}.`)
+    }
+
+    // Only increment after validation
+    spendRef.total = estimatedNewTotal
 
     const spendEvent: SpendEvent = {
       jobId: job.id,
@@ -85,7 +95,7 @@ function buildTools(job: Job, spendRef: { total: number }) {
     await Promise.all([
       appendSpendEvent(spendEvent),
       appendStreamEvent(job.id, { type: 'tool_call', payload: spendEvent }),
-      addSpend(job.id, cost),
+      addSpend(job.id, cost), // Note: In a fully distributed system, this addSpend should ideally return the real atomic DB state for the pre-check
     ])
 
     return executeFn()
