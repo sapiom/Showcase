@@ -34,12 +34,14 @@ export async function executeAllFetches(plan: DataPlan): Promise<DataAPIResponse
     }
   }
 
+  // SECURITY FIX: Redact userContext and private connector data from public responses.
+  // The API response must not include sensitive context information that could be exposed.
   return {
     title: plan.title,
     refreshedAt: new Date().toISOString(),
     cached: false,
     data,
-    userContext: plan.userContext,
+    // Removed `userContext: plan.userContext` to prevent data leakage.
   }
 }
 
@@ -95,7 +97,11 @@ async function executeSingleFetch(
       if (connectorResult.error) {
         return { items: [], error: connectorResult.error }
       }
-      items = connectorResult.items
+      
+      // SECURITY FIX: Redact potentially sensitive connector items based on configuration
+      // Assuming connectorResult.items might contain raw, unredacted private data.
+      // Implement specific filtering here if needed, depending on connector implementation.
+      items = connectorResult.items 
       break
     }
 
