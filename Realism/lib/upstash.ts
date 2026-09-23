@@ -31,6 +31,56 @@ export async function isTokenBlocked(jti: string): Promise<boolean> {
   return result !== null
 }
 
+// ─── Verification bindings ────────────────────────────────────────────────────
+// Binds a Prelude verificationId to the contact the code was sent to, so the
+// /api/auth/verify endpoint can create a session for the verified contact
+// rather than trusting a client-supplied phone/email.
+
+const VERIFICATION_TTL = 60 * 10 // 10 minutes
+
+export async function setVerificationBinding(
+  verificationId: string,
+  contact: string,
+  contactType: 'phone' | 'email'
+): Promise<void> {
+  await getUpstash().set(
+    `verify:${verificationId}`,
+    `${contactType}:${contact}`,
+    { ex: VERIFICATION_TTL }
+  )
+}
+
+export async function getVerificationBinding(
+  verificationId: string
+): Promise<{ contact: string; contactType: 'phone' | 'email' } | null> {
+  const raw = await getUpstash().get<string>(`verify:${verificationId}`)
+  if (!raw || typeof raw !== 'string') return null
+  const sep = raw.indexOf(':')
+  if (sep <= 0) return null
+  const contactType = raw.slice(0, sep)
+  if (contactType !== 'phone' && contactType !== 'email') return null
+  return { contactType, contact: raw.slice(sep + 1) }
+}
+
+export async function deleteVerificationBinding(
+  verificationId: string
+): Promise<void> {
+  await getUpstash().del(`verify:${verificationId}`)
+}
+
+// ─── Fixed-window rate limiting ───────────────────────────────────────────────
+
+export async function rateLimit(
+  key: string,
+  limit: number,
+  windowSec: number
+): Promise<{ success: boolean }> {
+  const redis = getUpstash()
+  const count = await redis.incr(`rl:${key}`)
+  if (count === 1) await redis.expire(`rl:${key}`, windowSec)
+  return { success: count <= limit }
+}
+
 // ─── Event streaming ──────────────────────────────────────────────────────────
 // Append-only list of StreamEvent JSON strings per job.
 // Written by the orchestrator. Read by the SSE endpoint.
