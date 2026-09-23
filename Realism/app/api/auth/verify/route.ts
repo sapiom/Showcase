@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sapiomVerifyCheck, SapiomError } from '@/lib/sapiom'
 import { createSession } from '@/lib/auth'
+import {
+  getVerificationBinding,
+  deleteVerificationBinding,
+  rateLimit,
+} from '@/lib/upstash'
 import type { ContactType } from '@/lib/auth'
 
 const COOKIE_NAME = 'realism-session'
@@ -32,13 +37,24 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const contact = body.email?.trim().toLowerCase() || body.phone?.trim()
-  const contactType: ContactType = body.email ? 'email' : 'phone'
-
-  if (!contact) {
+  // The client still sends phone/email, but the session is created ONLY for
+  // the contact bound to this verificationId at /api/auth/send time. This
+  // prevents contact-substitution attacks (verifying your own code, then
+  // claiming a victim's contact).
+  const binding = await getVerificationBinding(verificationId)
+  if (!binding) {
     return NextResponse.json(
-      { error: 'Phone or email is required.' },
+      { error: 'Verification session expired or unknown. Request a new code.' },
       { status: 400 }
+    )
+  }
+
+  // Rate limit code-guessing per verificationId: 10 attempts per 10 minutes.
+  const rl = await rateLimit(`verify:${verificationId}`, 10, 600)
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: 'Too many attempts. Please wait before trying again.' },
+      { status: 429 }
     )
   }
 
@@ -53,6 +69,9 @@ export async function POST(req: NextRequest) {
     const result = await sapiomVerifyCheck(verificationId, code)
 
     if (result.status === 'success') {
+      const contact = binding.contact
+      const contactType: ContactType = binding.contactType
+      await deleteVerificationBinding(verificationId)
       const token = await createSession(contact, contactType)
 
       const response = NextResponse.json({ success: true })

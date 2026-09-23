@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDataPlan, getCachedData, setCachedData } from '@/lib/live-apps'
 import { executeAllFetches } from '@/lib/live-data-executor'
+import { rateLimit } from '@/lib/upstash'
 
 export async function GET(
   req: NextRequest,
@@ -10,6 +11,15 @@ export async function GET(
 
   if (!userId || !slug) {
     return NextResponse.json({ error: 'Invalid path' }, { status: 400 })
+  }
+
+  // This endpoint is intentionally public (shared live apps) but triggers paid
+  // upstream fetches on cache miss. Apply a per-IP rate limit (60 req/min) as
+  // a cost-amplification control.
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  const rl = await rateLimit(`live-data:${ip}`, 60, 60)
+  if (!rl.success) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   }
 
   const plan = await getDataPlan(userId, slug)

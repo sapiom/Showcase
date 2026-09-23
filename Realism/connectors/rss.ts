@@ -1,6 +1,59 @@
 import type { Connector, DataItem } from '@/connectors/types'
 
+// ─── SSRF guard ───────────────────────────────────────────────────────────────
+// Feed URLs come from LLM-generated data plans (indirectly attacker-influenced
+// via the user's goal). Block requests to loopback, private, link-local, and
+// other non-public targets before issuing the server-side fetch.
+// Residual gap: hostnames that resolve to private IPs (DNS) and redirects to
+// internal targets are not covered by this check.
+
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'metadata.google.internal',
+])
+
+function isPrivateIPv4(host: string): boolean {
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!m) return false
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  return (
+    a === 0 || a === 10 || a === 127 ||          // 0/8, 10/8, loopback
+    (a === 169 && b === 254) ||                  // link-local (cloud metadata)
+    (a === 172 && b >= 16 && b <= 31) ||         // 172.16/12
+    (a === 192 && b === 168) ||                  // 192.168/16
+    (a === 100 && b >= 64 && b <= 127) ||        // CGNAT
+    a >= 224                                     // multicast/reserved
+  )
+}
+
+function assertPublicFeedUrl(feedUrl: string): URL {
+  let url: URL
+  try {
+    url = new URL(feedUrl)
+  } catch {
+    throw new Error('RSS fetch blocked: invalid feed URL')
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`RSS fetch blocked: unsupported protocol "${url.protocol}"`)
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (
+    BLOCKED_HOSTNAMES.has(host) ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.local') ||
+    host === '::1' ||
+    host.startsWith('fc') || host.startsWith('fd') || // IPv6 ULA
+    host.startsWith('fe80') ||                        // IPv6 link-local
+    isPrivateIPv4(host)
+  ) {
+    throw new Error('RSS fetch blocked: feed URL targets a private/internal host')
+  }
+  return url
+}
+
 async function fetchFeed(feedUrl: string, limit: number = 20): Promise<DataItem[]> {
+  assertPublicFeedUrl(feedUrl)
   const res = await fetch(feedUrl, {
     headers: { 'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
     next: { revalidate: 0 },

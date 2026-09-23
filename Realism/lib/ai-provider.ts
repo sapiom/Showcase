@@ -5,7 +5,10 @@ import { getSapiomFetch } from '@/lib/sapiom'
 // when tool_calls are present (standard OpenAI spec allows this). Patch
 // empty content fields before requests reach the proxy.
 function createPatchedFetch(): typeof globalThis.fetch {
-  const baseFetch = getSapiomFetch()
+  // Resolve the Sapiom fetch client lazily on first request, never at module
+  // scope: `next build` imports this module during page-data collection, when
+  // SAPIOM_API_KEY may be absent — a module-scope throw breaks the build.
+  let baseFetch: typeof globalThis.fetch | null = null
 
   return async (input, init) => {
     if (init?.body && typeof init.body === 'string') {
@@ -23,6 +26,7 @@ function createPatchedFetch(): typeof globalThis.fetch {
         // Not JSON — pass through unchanged
       }
     }
+    if (!baseFetch) baseFetch = getSapiomFetch()
     return baseFetch(input, init)
   }
 }

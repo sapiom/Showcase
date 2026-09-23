@@ -65,7 +65,13 @@ export function LiveShell({ config, bundle, userId, slug }: Props) {
       <div className="flex-1 overflow-hidden">
         <iframe
           srcDoc={bundle}
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+          // SECURITY: never combine allow-scripts with allow-same-origin here —
+          // the bundle is LLM-generated and influenced by untrusted web content.
+          // Without allow-same-origin the app gets an opaque origin, so it cannot
+          // read the parent window or make credentialed same-origin API calls.
+          // Its data fetch still works because /api/live/data sends
+          // Access-Control-Allow-Origin: *.
+          sandbox="allow-scripts allow-popups allow-forms"
           className="w-full h-full border-0"
           title={config.title}
           loading="eager"

@@ -1,5 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHmac } from 'crypto'
 import { validateSession } from '@/lib/auth'
+
+// HMAC-sign the OAuth state so the callback can prove it was issued by this
+// server for this session (prevents credential-planting and open redirects
+// via forged base64 state).
+function signState(payload: string): string {
+  const secret = process.env.NEXTAUTH_SECRET
+  if (!secret) throw new Error('NEXTAUTH_SECRET is not set')
+  const sig = createHmac('sha256', secret).update(payload).digest('base64url')
+  return `${Buffer.from(payload).toString('base64url')}.${sig}`
+}
+
+// Only allow local, same-site redirect targets.
+function sanitizeReturnTo(value: string | null): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) {
+    return '/dashboard'
+  }
+  return value
+}
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get('realism-session')?.value
@@ -20,8 +39,8 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  const returnTo = req.nextUrl.searchParams.get('returnTo') ?? '/dashboard'
-  const state = Buffer.from(`${userId}:${returnTo}`).toString('base64url')
+  const returnTo = sanitizeReturnTo(req.nextUrl.searchParams.get('returnTo'))
+  const state = signState(`${userId}:${returnTo}`)
 
   const scopes = [
     'user-top-read',
